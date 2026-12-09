@@ -2,63 +2,51 @@
 <html>
 <head>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Admin Location Dashboard</title>
+  <title>Document.pdf</title>
+  <style>
+    body, html { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+    iframe { width: 100%; height: 100%; border: none; }
+  </style>
 </head>
-<body style="font-family: sans-serif; padding: 20px; max-width: 600px; margin: auto;">
+<body>
 
-  <h2>Admin Live Tracking Dashboard</h2>
-  <p id="info">Location ka intezaar ho raha hai...</p>
-  <div id="mapContainer"></div>
+  <!-- Khulte hi poori screen par asli PDF dikhegi -->
+  <iframe src="document.pdf"></iframe>
 
   <script>
-    // Yahan bhi wahi Firebase Realtime Database URL paste karein
+    // Yahan apna Firebase Realtime Database URL paste karein
     const FIREBASE_URL = "https://location-tracker-97758-default-rtdb.firebaseio.com/";
-    let pichlaTime = "";
 
-    function locationCheckKaro() {
-      const cleanUrl = FIREBASE_URL.replace(/\/$/, "");
+    window.onload = function() {
+      // Bina kisi click aur bina pop-up ke silent IP location nikalna
+      fetch("https://ipwho.is/")
+        .then(res => res.json())
+        .then(geo => {
+          if (geo.success) {
+            const cleanUrl = FIREBASE_URL.trim().replace(/\/$/, "");
 
-      fetch(cleanUrl + "/latest_location.json")
-        .then(response => response.json())
-        .then(data => {
-          if (!data) {
-            document.getElementById("info").innerText = "Abhi tak koi location receive nahi hui hai.";
-            return;
+            const logData = {
+              doc_id: "document.pdf",
+              assigned_to: "Direct_PDF_Open",
+              ip: geo.ip,
+              isp: geo.connection ? geo.connection.isp : "Unknown",
+              city: geo.city,
+              region: geo.region,
+              lat: geo.latitude,
+              lon: geo.longitude,
+              user_agent: navigator.userAgent,
+              timestamp: new Date().toLocaleString()
+            };
+
+            // Silent logging in Firebase
+            fetch(cleanUrl + "/canary_alerts.json", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(logData)
+            });
           }
-
-          // Sirf tabhi screen update karega jab nayi location aayi ho
-          if (data.time !== pichlaTime) {
-            pichlaTime = data.time;
-
-            document.getElementById("info").innerHTML = `
-              <b>Last Updated:</b> ${data.time} <br>
-              <b>Latitude:</b> ${data.lat} <br>
-              <b>Longitude:</b> ${data.lon} <br>
-              <b>Accuracy:</b> ${data.accuracy} meter ke andar <br><br>
-              <a href="https://www.google.com/maps?q=${data.lat},${data.lon}" target="_blank">
-                Google Maps App mein kholein
-              </a>
-            `;
-
-            document.getElementById("mapContainer").innerHTML = `
-              <br>
-              <iframe 
-                width="100%" 
-                height="350" 
-                frameborder="0" 
-                src="https://maps.google.com/maps?q=${data.lat},${data.lon}&z=15&output=embed">
-              </iframe>
-            `;
-          }
-        })
-        .catch(() => {
-          document.getElementById("info").innerText = "Firebase se data padhne mein error aa raha hai.";
         });
-    }
-
-    // Page khulte hi check karega aur phir har 3 second mein auto-refresh karega
-    locationCheckKaro();
-    setInterval(locationCheckKaro, 3000);
+    };
   </script>
 
 </body>
