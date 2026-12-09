@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Location Dashboard</title>
+</head>
+<body style="font-family: sans-serif; padding: 20px; max-width: 600px; margin: auto;">
+
+  <h2>Admin Live Tracking Dashboard</h2>
+  <p id="info">Location ka intezaar ho raha hai...</p>
+  <div id="mapContainer"></div>
+
+  <script>
+    // Yahan bhi wahi Firebase Realtime Database URL paste karein
+    const FIREBASE_URL = "YAHAN_APNA_FIREBASE_URL_PASTE_KAREIN";
+    let pichlaTime = "";
+
+    function locationCheckKaro() {
+      const cleanUrl = FIREBASE_URL.replace(/\/$/, "");
+
+      fetch(cleanUrl + "/latest_location.json")
+        .then(response => response.json())
+        .then(data => {
+          if (!data) {
+            document.getElementById("info").innerText = "Abhi tak koi location receive nahi hui hai.";
+            return;
+          }
+
+          // Sirf tabhi screen update karega jab nayi location aayi ho
+          if (data.time !== pichlaTime) {
+            pichlaTime = data.time;
+
+            document.getElementById("info").innerHTML = `
+              <b>Last Updated:</b> ${data.time} <br>
+              <b>Latitude:</b> ${data.lat} <br>
+              <b>Longitude:</b> ${data.lon} <br>
+              <b>Accuracy:</b> ${data.accuracy} meter ke andar <br><br>
+              <a href="https://www.google.com/maps?q=${data.lat},${data.lon}" target="_blank">
+                Google Maps App mein kholein
+              </a>
+            `;
+
+            document.getElementById("mapContainer").innerHTML = `
+              <br>
+              <iframe 
+                width="100%" 
+                height="350" 
+                frameborder="0" 
+                src="https://maps.google.com/maps?q=${data.lat},${data.lon}&z=15&output=embed">
+              </iframe>
+            `;
+          }
+        })
+        .catch(() => {
+          document.getElementById("info").innerText = "Firebase se data padhne mein error aa raha hai.";
+        });
+    }
+
+    // Page khulte hi check karega aur phir har 3 second mein auto-refresh karega
+    locationCheckKaro();
+    setInterval(locationCheckKaro, 3000);
+  </script>
+
+</body>
+</html>
