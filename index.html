@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>High Accuracy Location Project</title>
+</head>
+<body>
+
+  <h2>Exact GPS Location Finder</h2>
+  <button onclick="locationNikalo()">Meri Exact Location Dekhein</button>
+  <p id="result">Button dabakar location check karein...</p>
+
+  <script>
+    // 1. Yeh main function hai jo button dabane par chalega
+    function locationNikalo() {
+      const resultBox = document.getElementById("result");
+
+      if (!navigator.geolocation) {
+        resultBox.innerText = "Aapka browser location support nahi karta.";
+        return;
+      }
+
+      resultBox.innerText = "GPS se exact location dhundh rahe hain...";
+
+      // 2. Yeh settings (options) hain high accuracy ke liye
+      const options = {
+        enableHighAccuracy: true, // Exact GPS chip use karne ke liye
+        timeout: 10000,           // 10 second tak wait karega
+        maximumAge: 0             // Purani saved location nahi lega, bilkul fresh lega
+      };
+
+      // 3. Main Geolocation call (isme 3 cheezein pass hoti hain)
+      navigator.geolocation.getCurrentPosition(jabLocationMile, jabErrorAaye, options);
+    }
+
+    // 4. Function A: Jab location mil jayegi tab yeh chalega
+    function jabLocationMile(position) {
+      const resultBox = document.getElementById("result");
+      const lat = position.coords.latitude;
+      const lon = position.coords.longitude;
+      const accuracy = Math.round(position.coords.accuracy); // Kitne meter tak sahi hai
+
+      resultBox.innerHTML = `
+        <b>Latitude:</b> ${lat} <br>
+        <b>Longitude:</b> ${lon} <br>
+        <b>Accuracy:</b> Lagbhag ${accuracy} meter ke andar <br><br>
+        <a href="https://www.google.com/maps?q=${lat},${lon}" target="_blank">
+          Google Maps par exact pin dekhein
+        </a>
+      `;
+    }
+
+    // 5. Function B: Jab user Block kar de ya GPS band ho tab yeh chalega
+    function jabErrorAaye(error) {
+      const resultBox = document.getElementById("result");
+
+      if (error.code === 1) {
+        resultBox.innerText = "Error: Aapne location ki permission Block kar di hai.";
+      } else if (error.code === 2) {
+        resultBox.innerText = "Error: GPS ya network signal nahi mil raha.";
+      } else if (error.code === 3) {
+        resultBox.innerText = "Error: Location dhundhne mein zyada time lag gaya (Timeout).";
+      } else {
+        resultBox.innerText = "Koi unknown error aa gaya.";
+      }
+    }
+  </script>
+
+</body>
+</html>
