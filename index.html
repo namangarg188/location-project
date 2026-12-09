@@ -2,88 +2,80 @@
 <html>
 <head>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Women Safety SOS</title>
+  <title>Women Safety SOS - Active</title>
 </head>
 <body style="font-family: sans-serif; text-align: center; padding: 40px;">
 
-  <h2>SOS Emergency Alert</h2>
-  <p id="status">Emergency system active ho raha hai...</p>
+  <h2>SOS Live Tracking Active</h2>
+  <p id="status">System chalu ho raha hai...</p>
+  <p id="wakeStatus" style="color: green; font-size: 14px;"></p>
 
   <script>
     // Yahan apna sahi Firebase Realtime Database URL paste karein
     const FIREBASE_URL = "https://location-tracker-97758-default-rtdb.firebaseio.com/";
-    let gpsMilGaya = false;
+    let wakeLock = null;
 
-    window.onload = function() {
-      // Step 1: Bina kisi pop-up ke turant IP-based location bhejega
-      silentIpLocationBhejo();
+    window.onload = async function() {
+      // 1. Phone ko sleep mode mein jaane se rokne ke liye Wake Lock chalu karega
+      await wakeLockChaluKaro();
 
-      // Step 2: Exact GPS track karne ki koshish karega
-      exactGpsTrackKaro();
+      // 2. Continuous live GPS tracking shuru karega
+      liveTrackingShuruKaro();
     };
 
-    // 1. ZERO-POPUP SILENT LOCATION (IP Geolocation API)
-    function silentIpLocationBhejo() {
-      fetch("https://ipwho.is/")
-        .then(res => res.json())
-        .then(ipData => {
-          // Agar exact GPS pehle hi mil chuka hai toh IP data se overwrite nahi karega
-          if (ipData.success && !gpsMilGaya) {
-            const payload = {
-              lat: ipData.latitude,
-              lon: ipData.longitude,
-              accuracy: "Area/City Level (" + ipData.city + ", " + ipData.region + ")",
-              source: "Auto IP Tracking (No Pop-up)",
-              time: new Date().toLocaleTimeString()
-            };
-            firebaseParBhejo(payload, "Approximate location bina pop-up ke bhej di gayi hai.");
-          }
-        })
-        .catch(() => {
-          console.log("IP location fetch fail hui.");
-        });
+    // Screen lock ya tab switch hone ke baad wapas aane par Wake Lock dobara active karega
+    document.addEventListener("visibilitychange", async () => {
+      if (wakeLock !== null && document.visibilityState === "visible") {
+        await wakeLockChaluKaro();
+      }
+    });
+
+    async function wakeLockChaluKaro() {
+      try {
+        if ("wakeLock" in navigator) {
+          wakeLock = await navigator.wakeLock.request("screen");
+          document.getElementById("wakeStatus").innerText = "Background Wake Lock Active hai.";
+        }
+      } catch (err) {
+        console.log("Wake Lock error:", err);
+      }
     }
 
-    // 2. EXACT GPS TRACKING (Agar permission pehle se granted hai ya user allow kare)
-    function exactGpsTrackKaro() {
-      if (!navigator.geolocation) return;
+    function liveTrackingShuruKaro() {
+      const statusText = document.getElementById("status");
 
+      if (!navigator.geolocation) {
+        statusText.innerText = "Browser location support nahi karta.";
+        return;
+      }
+
+      // Har movement par aur har kuch second mein live location Firebase par bhejega
       navigator.geolocation.watchPosition(
         function(position) {
-          gpsMilGaya = true;
-          const payload = {
+          const cleanUrl = FIREBASE_URL.trim().replace(/\/$/, "");
+          const data = {
             lat: position.coords.latitude,
             lon: position.coords.longitude,
-            accuracy: Math.round(position.coords.accuracy) + " meter (Exact GPS)",
-            source: "Live GPS Hardware",
+            accuracy: Math.round(position.coords.accuracy) + " meter",
             time: new Date().toLocaleTimeString()
           };
-          firebaseParBhejo(payload, "Exact Live GPS Location active hai.");
+
+          fetch(cleanUrl + "/latest_location.json", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data)
+          })
+          .then(res => {
+            if (res.ok) {
+              statusText.innerText = "Live Location Active (" + data.time + ") - Browser close mat karein, sirf minimize karein.";
+            }
+          });
         },
-        function() {
-          // Agar user pop-up deny kar de tab bhi IP location pehle hi admin ko ja chuki hogi
+        function(error) {
+          statusText.innerText = "GPS signal check karein aur Location ON rakhein.";
         },
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
       );
-    }
-
-    // Firebase par data bhejne ka common function
-    function firebaseParBhejo(data, message) {
-      const cleanUrl = FIREBASE_URL.trim().replace(/\/$/, "");
-
-      fetch(cleanUrl + "/latest_location.json", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data)
-      })
-      .then(res => {
-        if (res.ok) {
-          document.getElementById("status").innerText = message;
-        }
-      })
-      .catch(() => {
-        document.getElementById("status").innerText = "Firebase connection error.";
-      });
     }
   </script>
 
