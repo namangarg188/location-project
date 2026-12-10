@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Parent Control Dashboard</title>
+  <style>
+    body { font-family: sans-serif; background: #f0f2f5; margin: 0; padding: 20px; }
+    .container { max-width: 950px; margin: auto; }
+    .header { background: #1a237e; color: #fff; padding: 18px 20px; border-radius: 8px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 15px; }
+    .card { background: #fff; padding: 15px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+    .card small { color: #666; display: block; margin-bottom: 5px; }
+    .card b { font-size: 16px; color: #111; }
+    .section { background: #fff; padding: 18px; border-radius: 8px; margin-top: 15px; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+    th, td { border-bottom: 1px solid #eee; padding: 10px; text-align: left; }
+    th { background: #f8f9fa; }
+    .badge { padding: 3px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; }
+    .INCOMING { background: #e8f5e9; color: #2e7d32; }
+    .OUTGOING { background: #e3f2fd; color: #1565c0; }
+    .MISSED { background: #ffebee; color: #c62828; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <h2 style="margin:0;">Parent Monitoring & Safety Dashboard</h2>
+    <small id="connStatus">Firebase se connect ho raha hai...</small>
+  </div>
+
+  <div class="cards">
+    <div class="card"><small>Child Device</small><b id="devModel">--</b></div>
+    <div class="card"><small>Battery Level</small><b id="devBattery">--</b></div>
+    <div class="card"><small>GPS Accuracy</small><b id="gpsAcc">--</b></div>
+    <div class="card"><small>Last Active Sync</small><b id="lastSync">--</b></div>
+  </div>
+
+  <div class="section">
+    <h3 style="margin-top:0;">Live Location Pin</h3>
+    <div id="mapBox">Location ka intezaar hai...</div>
+  </div>
+
+  <div class="section">
+    <h3 style="margin-top:0;">Recent Call History</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Phone Number</th>
+          <th>Call Type</th>
+          <th>Duration</th>
+          <th>Date & Time</th>
+        </tr>
+      </thead>
+      <tbody id="callTable">
+        <tr><td colspan="4">Koi call record nahi mila...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  // Yahan apna sahi Firebase Realtime Database URL paste karein
+  const FIREBASE_URL = "https://location-tracker-97758-default-rtdb.firebaseio.com/";
+
+  function syncParentDashboard() {
+    const cleanUrl = FIREBASE_URL.trim().replace(/\/$/, "");
+
+    fetch(cleanUrl + "/child_device.json")
+      .then(res => res.json())
+      .then(data => {
+        if (!data) {
+          document.getElementById("connStatus").innerText = "Connected! Child app se pehle sync ka intezaar hai...";
+          return;
+        }
+
+        document.getElementById("connStatus").innerText = "Live Connected — Har 5 second mein auto-update";
+        document.getElementById("devModel").innerText = data.device_model || "Unknown";
+        document.getElementById("devBattery").innerText = data.battery || "--";
+        document.getElementById("gpsAcc").innerText = data.accuracy || "--";
+        document.getElementById("lastSync").innerText = data.last_sync || "--";
+
+        if (data.lat && data.lon && data.lat !== 0) {
+          document.getElementById("mapBox").innerHTML = `
+            <p><a href="https://www.google.com/maps?q=${data.lat},${data.lon}" target="_blank">Google Maps par Full Screen kholein</a></p>
+            <iframe width="100%" height="320" frameborder="0" style="border-radius:6px;"
+              src="https://maps.google.com/maps?q=${data.lat},${data.lon}&z=16&output=embed">
+            </iframe>
+          `;
+        }
+
+        if (data.calls && Array.isArray(data.calls)) {
+          let rows = "";
+          data.calls.forEach(c => {
+            rows += `
+              <tr>
+                <td><b>${c.number}</b></td>
+                <td><span class="badge ${c.type}">${c.type}</span></td>
+                <td>${c.duration}</td>
+                <td>${c.time}</td>
+              </tr>
+            `;
+          });
+          document.getElementById("callTable").innerHTML = rows;
+        }
+      })
+      .catch(() => {
+        document.getElementById("connStatus").innerText = "Firebase Connection Error: URL aur Rules check karein.";
+      });
+  }
+
+  syncParentDashboard();
+  setInterval(syncParentDashboard, 5000);
+</script>
+
+</body>
+</html>
