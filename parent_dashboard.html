@@ -6,7 +6,28 @@
   <style>
     body { font-family: sans-serif; background: #f0f2f5; margin: 0; padding: 20px; }
     .container { max-width: 950px; margin: auto; }
-    .header { background: #1a237e; color: #fff; padding: 18px 20px; border-radius: 8px; }
+    .login-box {
+      max-width: 380px; margin: 70px auto; background: #fff; padding: 28px;
+      border-radius: 10px; box-shadow: 0 2px 12px rgba(0,0,0,0.12);
+    }
+    .login-box h2 { margin-top: 0; color: #1a237e; }
+    .login-box input {
+      width: 100%; padding: 11px; margin: 8px 0 14px; border: 1px solid #ccc;
+      border-radius: 6px; box-sizing: border-box; font-size: 14px;
+    }
+    .login-box button {
+      width: 100%; padding: 12px; background: #1a237e; color: #fff; border: none;
+      border-radius: 6px; font-size: 15px; font-weight: bold; cursor: pointer;
+    }
+    .err-msg { color: #c62828; font-size: 13px; margin-top: 10px; }
+    .header {
+      background: #1a237e; color: #fff; padding: 18px 20px; border-radius: 8px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    }
+    .logout-btn {
+      background: #fff; color: #1a237e; border: none; padding: 8px 14px;
+      border-radius: 5px; font-weight: bold; cursor: pointer;
+    }
     .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 15px; }
     .card { background: #fff; padding: 15px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
     .card small { color: #666; display: block; margin-bottom: 5px; }
@@ -23,10 +44,26 @@
 </head>
 <body>
 
-<div class="container">
+<!-- Parent Login Screen -->
+<div id="loginSection" class="login-box">
+  <h2>Parent Access Login</h2>
+  <p style="font-size:13px; color:#555;">Child monitoring dashboard dekhne ke liye authorized credentials dalein.</p>
+  <label style="font-size:13px;">Parent Email</label>
+  <input type="email" id="parentEmail" placeholder="parent@safety.com" />
+  <label style="font-size:13px;">Password</label>
+  <input type="password" id="parentPassword" placeholder="••••••••" />
+  <button id="loginBtn" onclick="loginParent()">Unlock Dashboard</button>
+  <div id="loginError" class="err-msg"></div>
+</div>
+
+<!-- Protected Dashboard Screen -->
+<div id="dashboardSection" class="container" style="display:none;">
   <div class="header">
-    <h2 style="margin:0;">Parent Monitoring & Safety Dashboard</h2>
-    <small id="connStatus">Firebase se connect ho raha hai...</small>
+    <div>
+      <h2 style="margin:0;">Parent Monitoring & Safety Dashboard</h2>
+      <small id="connStatus">Firebase se connect ho raha hai...</small>
+    </div>
+    <button class="logout-btn" onclick="logoutParent()">Lock & Logout</button>
   </div>
 
   <div class="cards">
@@ -60,21 +97,94 @@
 </div>
 
 <script>
-  // Yahan apna sahi Firebase Realtime Database URL paste karein
+  // Yahan apna Firebase Realtime Database URL aur Web API Key paste karein
   const FIREBASE_URL = "https://location-tracker-97758-default-rtdb.firebaseio.com/";
+  const FIREBASE_API_KEY = "namangarg188";
+
+  let syncInterval = null;
+
+  async function loginParent() {
+    const email = document.getElementById("parentEmail").value.trim();
+    const password = document.getElementById("parentPassword").value;
+    const errBox = document.getElementById("loginError");
+    const btn = document.getElementById("loginBtn");
+
+    if (!email || !password) {
+      errBox.innerText = "Email aur password dono bharein.";
+      return;
+    }
+
+    errBox.innerText = "";
+    btn.innerText = "Verifying...";
+    btn.disabled = true;
+
+    try {
+      const res = await fetch(
+        `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FIREBASE_API_KEY.trim()}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password, returnSecureToken: true })
+        }
+      );
+      const data = await res.json();
+
+      if (!res.ok || !data.idToken) {
+        errBox.innerText = "Access Denied: Galat email ya password.";
+      } else {
+        sessionStorage.setItem("parent_id_token", data.idToken);
+        showDashboard();
+      }
+    } catch (e) {
+      errBox.innerText = "Network error: Internet connection check karein.";
+    } finally {
+      btn.innerText = "Unlock Dashboard";
+      btn.disabled = false;
+    }
+  }
+
+  function showDashboard() {
+    document.getElementById("loginSection").style.display = "none";
+    document.getElementById("dashboardSection").style.display = "block";
+    syncParentDashboard();
+    if (syncInterval) clearInterval(syncInterval);
+    syncInterval = setInterval(syncParentDashboard, 5000);
+  }
+
+  function logoutParent() {
+    sessionStorage.removeItem("parent_id_token");
+    if (syncInterval) clearInterval(syncInterval);
+    document.getElementById("dashboardSection").style.display = "none";
+    document.getElementById("loginSection").style.display = "block";
+    document.getElementById("parentPassword").value = "";
+  }
 
   function syncParentDashboard() {
+    const token = sessionStorage.getItem("parent_id_token");
+    if (!token) {
+      logoutParent();
+      return;
+    }
+
     const cleanUrl = FIREBASE_URL.trim().replace(/\/$/, "");
 
-    fetch(cleanUrl + "/child_device.json")
-      .then(res => res.json())
+    fetch(`${cleanUrl}/child_device.json?auth=${token}`)
+      .then(res => {
+        if (res.status === 401 || res.status === 403) {
+          logoutParent();
+          document.getElementById("loginError").innerText = "Session expire ho gaya hai, dobara login karein.";
+          return null;
+        }
+        return res.json();
+      })
       .then(data => {
-        if (!data) {
-          document.getElementById("connStatus").innerText = "Connected! Child app se pehle sync ka intezaar hai...";
+        if (!data) return;
+        if (data.error) {
+          logoutParent();
           return;
         }
 
-        document.getElementById("connStatus").innerText = "Live Connected — Har 5 second mein auto-update";
+        document.getElementById("connStatus").innerText = "Authenticated & Live Connected";
         document.getElementById("devModel").innerText = data.device_model || "Unknown";
         document.getElementById("devBattery").innerText = data.battery || "--";
         document.getElementById("gpsAcc").innerText = data.accuracy || "--";
@@ -105,12 +215,15 @@
         }
       })
       .catch(() => {
-        document.getElementById("connStatus").innerText = "Firebase Connection Error: URL aur Rules check karein.";
+        document.getElementById("connStatus").innerText = "Connection Error: Internet ya Firebase URL check karein.";
       });
   }
 
-  syncParentDashboard();
-  setInterval(syncParentDashboard, 5000);
+  window.onload = function() {
+    if (sessionStorage.getItem("parent_id_token")) {
+      showDashboard();
+    }
+  };
 </script>
 
 </body>
