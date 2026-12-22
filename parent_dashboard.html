@@ -1,134 +1,231 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="referrer" content="no-referrer">
-<title>Parent Control Dashboard — Lab</title>
-<style>
-body{font-family:sans-serif;background:#f0f2f5;margin:0;padding:20px}
-.container{max-width:950px;margin:auto}.login-box{max-width:380px;margin:70px auto;background:#fff;padding:28px;border-radius:10px;box-shadow:0 2px 12px #0002}
-.login-box h2{margin-top:0;color:#1a237e}input{width:100%;padding:11px;margin:8px 0 14px;border:1px solid #ccc;border-radius:6px;box-sizing:border-box;font-size:14px}
-button{padding:12px;background:#1a237e;color:#fff;border:none;border-radius:6px;font-size:15px;font-weight:bold;cursor:pointer}button:disabled{opacity:.55;cursor:not-allowed}
-.login-box button{width:100%}.err-msg{color:#c62828;font-size:13px;margin-top:10px}
-.header{background:#1a237e;color:#fff;padding:18px 20px;border-radius:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
-.logout-btn{background:#fff;color:#1a237e;padding:8px 14px}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:15px}
-.card,.section{background:#fff;padding:18px;border-radius:8px;box-shadow:0 1px 4px #0001;margin-top:15px}
-.card small{display:block;color:#666;margin-bottom:5px}.card b{font-size:16px;color:#111}.muted{color:#555;font-size:13px}
-[hidden]{display:none!important}
-</style>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Parent Control Dashboard</title>
+  <style>
+    body { font-family: sans-serif; background: #f0f2f5; margin: 0; padding: 20px; }
+    .container { max-width: 950px; margin: auto; }
+    .login-box {
+      max-width: 380px; margin: 70px auto; background: #fff; padding: 28px;
+      border-radius: 10px; box-shadow: 0 2px 12px rgba(0,0,0,0.12);
+    }
+    .login-box h2 { margin-top: 0; color: #1a237e; }
+    .login-box input {
+      width: 100%; padding: 11px; margin: 8px 0 14px; border: 1px solid #ccc;
+      border-radius: 6px; box-sizing: border-box; font-size: 14px;
+    }
+    .login-box button {
+      width: 100%; padding: 12px; background: #1a237e; color: #fff; border: none;
+      border-radius: 6px; font-size: 15px; font-weight: bold; cursor: pointer;
+    }
+    .err-msg { color: #c62828; font-size: 13px; margin-top: 10px; }
+    .header {
+      background: #1a237e; color: #fff; padding: 18px 20px; border-radius: 8px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    }
+    .logout-btn {
+      background: #fff; color: #1a237e; border: none; padding: 8px 14px;
+      border-radius: 5px; font-weight: bold; cursor: pointer;
+    }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 15px; }
+    .card { background: #fff; padding: 15px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+    .card small { color: #666; display: block; margin-bottom: 5px; }
+    .card b { font-size: 16px; color: #111; }
+    .section { background: #fff; padding: 18px; border-radius: 8px; margin-top: 15px; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+    th, td { border-bottom: 1px solid #eee; padding: 10px; text-align: left; }
+    th { background: #f8f9fa; }
+    .badge { padding: 3px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; }
+    .INCOMING { background: #e8f5e9; color: #2e7d32; }
+    .OUTGOING { background: #e3f2fd; color: #1565c0; }
+    .MISSED { background: #ffebee; color: #c62828; }
+  </style>
 </head>
 <body>
+
+<!-- Parent Login Screen -->
 <div id="loginSection" class="login-box">
-<h2>Parent Access Login</h2>
-<p class="muted">Read-only college lab viewer. Authorized accounts only.</p>
-<form id="loginForm">
-<label for="parentEmail">Parent Email</label><input type="email" id="parentEmail" autocomplete="username" required>
-<label for="parentPassword">Password</label><input type="password" id="parentPassword" autocomplete="current-password" required>
-<button id="loginBtn" type="submit">Unlock Dashboard</button>
-</form><div id="loginError" class="err-msg" role="status"></div>
+  <h2>Parent Access Login</h2>
+  <p style="font-size:13px; color:#555;">Child monitoring dashboard dekhne ke liye authorized credentials dalein.</p>
+  <label style="font-size:13px;">Parent Email</label>
+  <input type="email" id="parentEmail" placeholder="parent@safety.com" />
+  <label style="font-size:13px;">Password</label>
+  <input type="password" id="parentPassword" placeholder="••••••••" />
+  <button id="loginBtn" onclick="loginParent()">Unlock Dashboard</button>
+  <div id="loginError" class="err-msg"></div>
 </div>
-<div id="dashboardSection" class="container" hidden>
-<div class="header"><div><h2 style="margin:0">Parent Monitoring &amp; Safety Dashboard</h2>
-<small id="connStatus">Connecting to Firebase…</small></div>
-<button class="logout-btn" id="logoutBtn">Lock &amp; Logout</button></div>
-<div class="section"><form id="lookup">
-<label for="deviceUid">Assigned test device UID</label>
-<input id="deviceUid" required autocomplete="off" placeholder="UID provided by lab administrator">
-<button id="refreshBtn" type="submit">Refresh latest check-in</button></form>
-<p id="readStatus" role="status">No request yet.</p></div>
-<div class="cards">
-<div class="card"><small>Device account</small><b id="devModel">—</b></div>
-<div class="card"><small>Check-in type</small><b id="checkinType">—</b></div>
-<div class="card"><small>Last confirmed share</small><b id="lastSync">—</b></div>
-<div class="card"><small>Snapshot age</small><b id="freshness">—</b></div>
+
+<!-- Protected Dashboard Screen -->
+<div id="dashboardSection" class="container" style="display:none;">
+  <div class="header">
+    <div>
+      <h2 style="margin:0;">Parent Monitoring & Safety Dashboard</h2>
+      <small id="connStatus">Firebase se connect ho raha hai...</small>
+    </div>
+    <button class="logout-btn" onclick="logoutParent()">Lock & Logout</button>
+  </div>
+
+  <div class="cards">
+    <div class="card"><small>Child Device</small><b id="devModel">--</b></div>
+    <div class="card"><small>Battery Level</small><b id="devBattery">--</b></div>
+    <div class="card"><small>GPS Accuracy</small><b id="gpsAcc">--</b></div>
+    <div class="card"><small>Last Active Sync</small><b id="lastSync">--</b></div>
+  </div>
+
+  <div class="section">
+    <h3 style="margin-top:0;">Live Location Pin</h3>
+    <div id="mapBox">Location ka intezaar hai...</div>
+  </div>
+
+  <div class="section">
+    <h3 style="margin-top:0;">Recent Call History</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Phone Number</th>
+          <th>Call Type</th>
+          <th>Duration</th>
+          <th>Date & Time</th>
+        </tr>
+      </thead>
+      <tbody id="callTable">
+        <tr><td colspan="4">Koi call record nahi mila...</td></tr>
+      </tbody>
+    </table>
+  </div>
 </div>
-<div class="section"><h3 style="margin-top:0">Approximate shared location</h3>
-<p id="mapBox">No location shared.</p>
-<p class="muted">This is a voluntarily shared historical snapshot, not a live position. No call history, background collection or remote device commands.</p></div>
-</div>
-<script type="module">
-import {initializeApp} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
-import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,setPersistence,inMemoryPersistence} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import {getDatabase,ref,onValue,get} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js";
-// Enter public Web app config from the NEW dedicated lab Firebase project.
-const config={apiKey:"",authDomain:"",projectId:"",databaseURL:"",appId:""};
-const $=id=>document.getElementById(id);
-let auth,db,connected=false,serial=0,sharedAt=null,clearTimer=null;
-function clearSnapshot(){
-  sharedAt=null;
-  if(clearTimer!==null){clearTimeout(clearTimer);clearTimer=null;}
-  for(const id of ["devModel","checkinType","lastSync","freshness"])$(id).textContent="—";
-  $("mapBox").textContent="No location shared.";
-}
-function age(){
-  if(sharedAt===null)return;
-  const minutes=Math.max(0,Math.floor((Date.now()-sharedAt)/60000));
-  if(minutes>=1440){clearSnapshot();$("readStatus").textContent="Snapshot expired. Refresh after a new check-in.";return;}
-  $("freshness").textContent=minutes<1?"Less than a minute ago":minutes+" min ago"+(minutes>=5?" (old snapshot)":"");
-}
-async function init(){
-  if(!config.apiKey||!config.projectId||!config.databaseURL.startsWith("https://")){
-    $("loginError").textContent="Lab Firebase configuration missing. Edit the config object in index.html.";return;
-  }
-  const app=initializeApp(config);auth=getAuth(app);db=getDatabase(app);
-  await setPersistence(auth,inMemoryPersistence);
-  onValue(ref(db,".info/connected"),snap=>{
-    connected=snap.val()===true;
-    $("connStatus").textContent=connected?"Viewer connected to Firebase (not device presence)":"Viewer offline / reconnecting";
-    $("refreshBtn").disabled=!connected||!auth.currentUser;
-    if(!connected){serial++;clearSnapshot();$("readStatus").textContent="Offline. Refresh manually after reconnection.";}
-  });
-  onAuthStateChanged(auth,user=>{
-    serial++;clearSnapshot();
-    $("loginSection").hidden=!!user;$("dashboardSection").hidden=!user;
-    $("refreshBtn").disabled=!connected||!user;
-    $("parentPassword").value="";
-    $("readStatus").textContent=user?"Enter your assigned lab device UID and refresh.":"";
-  });
-}
-$("loginForm").addEventListener("submit",async e=>{
-  e.preventDefault();if(!auth){$("loginError").textContent="Configure Firebase first.";return;}
-  $("loginBtn").disabled=true;
-  const email=$("parentEmail").value.trim(),pw=$("parentPassword").value;
-  $("parentPassword").value="";
-  try{await signInWithEmailAndPassword(auth,email,pw);$("loginError").textContent="";}
-  catch{$("loginError").textContent="Sign-in failed. Check test account and Firebase configuration.";}
-  finally{$("loginBtn").disabled=false;}
-});
-$("logoutBtn").addEventListener("click",async()=>{
-  serial++;clearSnapshot();$("deviceUid").value="";
-  if(auth)await signOut(auth);
-});
-$("deviceUid").addEventListener("input",()=>{serial++;clearSnapshot();$("readStatus").textContent="Refresh to request this UID.";});
-$("lookup").addEventListener("submit",async e=>{
-  e.preventDefault();clearSnapshot();
-  const uid=$("deviceUid").value.trim(),request=++serial;
-  if(!auth?.currentUser||!connected||!/^[A-Za-z0-9_-]{1,128}$/.test(uid)){
-    $("readStatus").textContent="Connect, sign in, and provide a valid assigned UID.";return;
-  }
-  $("readStatus").textContent="Requesting latest snapshot…";
-  try{
-    const result=await get(ref(db,"labCheckins/"+uid));
-    if(request!==serial||!connected||!auth.currentUser)return;
-    const value=result.val();
-    if(!value||typeof value.sharedAt!=="number"||Date.now()-value.sharedAt>=86400000){
-      $("readStatus").textContent="No recent authorized check-in.";return;
+
+<script>
+  // Yahan apna Firebase Realtime Database URL aur Web API Key paste karein
+  const FIREBASE_URL = "https://location-tracker-97758-default-rtdb.firebaseio.com/";
+  const FIREBASE_API_KEY = "AIzaSyBjETZwMFgPKQNHOJVbh86M5PPMuu6IfRc";
+
+  let syncInterval = null;
+
+  async function loginParent() {
+    const email = document.getElementById("parentEmail").value.trim();
+    const password = document.getElementById("parentPassword").value;
+    const errBox = document.getElementById("loginError");
+    const btn = document.getElementById("loginBtn");
+
+    if (!email || !password) {
+      errBox.innerText = "Email aur password dono bharein.";
+      return;
     }
-    if(value.kind!=="test"&&value.kind!=="approximate")throw Error("Invalid snapshot");
-    if(value.kind==="approximate"&&(typeof value.lat!=="number"||typeof value.lon!=="number"))throw Error("Invalid location");
-    $("devModel").textContent=uid;
-    $("checkinType").textContent=value.kind==="test"?"Network test":"Manual approximate check-in";
-    sharedAt=value.sharedAt;
-    $("lastSync").textContent=new Date(sharedAt).toLocaleString();
-    $("mapBox").textContent=value.kind==="test"?"Test marker only — no GPS data.":value.lat.toFixed(2)+", "+value.lon.toFixed(2);
-    $("readStatus").textContent="Snapshot received. This does not confirm device is currently online.";
-    age();
-    clearTimer=setTimeout(()=>{if(request===serial){clearSnapshot();$("readStatus").textContent="Display cleared. Refresh to retrieve again.";}},Math.max(0,Math.min(300000,86400000-Date.now()+value.sharedAt)));
-  }catch{if(request===serial)$("readStatus").textContent="No authorized recent snapshot, or connection failed.";}
-});
-setInterval(age,10000);
-init().catch(()=>{$("loginError").textContent="Firebase initialization failed.";});
+
+    errBox.innerText = "";
+    btn.innerText = "Verifying...";
+    btn.disabled = true;
+
+    try {
+      const res = await fetch(
+        `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FIREBASE_API_KEY.trim()}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password, returnSecureToken: true })
+        }
+      );
+      const data = await res.json();
+
+      if (!res.ok || !data.idToken) {
+        const reason = data.error ? data.error.message : "UNKNOWN_ERROR";
+        errBox.innerText = "Login Failed: " + reason;
+      } else {
+        sessionStorage.setItem("parent_id_token", data.idToken);
+        showDashboard();
+      }
+    } catch (e) {
+      errBox.innerText = "Network error: Internet connection check karein.";
+    } finally {
+      btn.innerText = "Unlock Dashboard";
+      btn.disabled = false;
+    }
+  }
+
+  function showDashboard() {
+    document.getElementById("loginSection").style.display = "none";
+    document.getElementById("dashboardSection").style.display = "block";
+    syncParentDashboard();
+    if (syncInterval) clearInterval(syncInterval);
+    syncInterval = setInterval(syncParentDashboard, 5000);
+  }
+
+  function logoutParent() {
+    sessionStorage.removeItem("parent_id_token");
+    if (syncInterval) clearInterval(syncInterval);
+    document.getElementById("dashboardSection").style.display = "none";
+    document.getElementById("loginSection").style.display = "block";
+    document.getElementById("parentPassword").value = "";
+  }
+
+  function syncParentDashboard() {
+    const token = sessionStorage.getItem("parent_id_token");
+    if (!token) {
+      logoutParent();
+      return;
+    }
+
+    const cleanUrl = FIREBASE_URL.trim().replace(/\/$/, "");
+
+    fetch(`${cleanUrl}/child_device.json?auth=${token}`)
+      .then(res => {
+        if (res.status === 401 || res.status === 403) {
+          logoutParent();
+          document.getElementById("loginError").innerText = "Session expire ho gaya hai, dobara login karein.";
+          return null;
+        }
+        return res.json();
+      })
+      .then(data => {
+        if (!data) return;
+        if (data.error) {
+          logoutParent();
+          return;
+        }
+
+        document.getElementById("connStatus").innerText = "Authenticated & Live Connected";
+        document.getElementById("devModel").innerText = data.device_model || "Unknown";
+        document.getElementById("devBattery").innerText = data.battery || "--";
+        document.getElementById("gpsAcc").innerText = data.accuracy || "--";
+        document.getElementById("lastSync").innerText = data.last_sync || "--";
+
+        if (data.lat && data.lon && data.lat !== 0) {
+          document.getElementById("mapBox").innerHTML = `
+            <p><a href="https://www.google.com/maps?q=${data.lat},${data.lon}" target="_blank">Google Maps par Full Screen kholein</a></p>
+            <iframe width="100%" height="320" frameborder="0" style="border-radius:6px;"
+              src="https://maps.google.com/maps?q=${data.lat},${data.lon}&z=16&output=embed">
+            </iframe>
+          `;
+        }
+
+        if (data.calls && Array.isArray(data.calls)) {
+          let rows = "";
+          data.calls.forEach(c => {
+            rows += `
+              <tr>
+                <td><b>${c.number}</b></td>
+                <td><span class="badge ${c.type}">${c.type}</span></td>
+                <td>${c.duration}</td>
+                <td>${c.time}</td>
+              </tr>
+            `;
+          });
+          document.getElementById("callTable").innerHTML = rows;
+        }
+      })
+      .catch(() => {
+        document.getElementById("connStatus").innerText = "Connection Error: Internet ya Firebase URL check karein.";
+      });
+  }
+
+  window.onload = function() {
+    if (sessionStorage.getItem("parent_id_token")) {
+      showDashboard();
+    }
+  };
 </script>
+
 </body>
 </html>
