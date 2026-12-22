@@ -52,7 +52,7 @@ import {initializeApp} from "https://www.gstatic.com/firebasejs/11.10.0/firebase
 import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,setPersistence,inMemoryPersistence} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import {getDatabase,ref,onValue,get} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js";
 // Enter public Web app config from the NEW dedicated lab Firebase project.
-const config={apiKey:"",authDomain:"",projectId:"",databaseURL:"",appId:""};
+const config={apiKey:"",authDomain:"",projectId:"",databaseURL:"https://location-tracker-97758-default-rtdb.firebaseio.com/",appId:""};
 const $=id=>document.getElementById(id);
 let auth,db,connected=false,serial=0,sharedAt=null,clearTimer=null;
 function clearSnapshot(){
